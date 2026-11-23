@@ -3,6 +3,8 @@ const fs = require('fs');
 const multer = require('multer');
 
 const uploadDir = path.join(__dirname, '..', 'uploads');
+
+
 fs.mkdirSync(uploadDir, { recursive: true });
 
 const storage = multer.diskStorage({
