@@ -1,52 +1,53 @@
 <template>
   <div class="dose-card card">
     <div class="dose-info">
-      <div class="dose-medicine">
-        <span class="dose-name">{{ medicineName }}</span>
-        <StatusBadge :status="dose.status" />
-      </div>
-      <div class="dose-time tabular-nums">
-        🕐 {{ formattedTime }}
+      <div class="dose-time tabular-nums">{{ dose.scheduledTime }}</div>
+      <div>
+        <div class="dose-name">
+          {{ dose.medicineId?.medicineName || 'Unknown Medicine' }}
+          <span v-if="dose.medicineId?.strength" class="text-secondary dose-strength">
+            ({{ dose.medicineId.strength }})
+          </span>
+        </div>
+        <div class="dose-meta text-secondary">
+          <span>{{ dose.medicineId?.form || 'Tablet' }}</span>
+          <span v-if="dose.scheduleId?.frequency"> · {{ dose.scheduleId.frequency }}</span>
+          <span v-if="dose.takenAt" class="tabular-nums"> · Taken at {{ formatTime(dose.takenAt) }}</span>
+        </div>
       </div>
     </div>
-    <div v-if="dose.status === 'Pending'" class="dose-actions">
-      <button class="btn btn-sm btn-success" @click="$emit('take', dose._id)">
-        ✓ Taken
+
+    <div class="dose-actions">
+      <StatusBadge :status="dose.status" />
+      <template v-if="dose.status === 'Pending'">
+        <button class="btn btn-success btn-xs" @click="$emit('update-status', dose._id, 'Taken')">
+          Taken
+        </button>
+        <button class="btn btn-outline-danger btn-xs" @click="$emit('update-status', dose._id, 'Skipped')">
+          Skip
+        </button>
+      </template>
+      <button
+        v-else
+        class="btn btn-ghost btn-xs"
+        @click="$emit('update-status', dose._id, 'Pending')"
+      >
+        Reset
       </button>
-      <button class="btn btn-sm btn-outline-danger" @click="$emit('skip', dose._id)">
-        ✕ Skip
-      </button>
-    </div>
-    <div v-else-if="dose.status === 'Taken' && dose.takenAt" class="dose-taken-at text-muted tabular-nums">
-      Taken at {{ formatDate(dose.takenAt) }}
     </div>
   </div>
 </template>
 
 <script setup>
-import { computed } from 'vue'
 import StatusBadge from './StatusBadge.vue'
 
-const props = defineProps({
-  dose: { type: Object, required: true }
+defineProps({
+  dose: { type: Object, required: true },
 })
+defineEmits(['update-status'])
 
-defineEmits(['take', 'skip'])
-
-const medicineName = computed(() => {
-  return props.dose.medicine?.medicineName || props.dose.medicineName || 'Unknown Medicine'
-})
-
-const formattedTime = computed(() => {
-  if (props.dose.scheduledTime) {
-    return new Date(props.dose.scheduledTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-  }
-  return props.dose.time || '--:--'
-})
-
-function formatDate(dateStr) {
-  if (!dateStr) return ''
-  return new Date(dateStr).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+function formatTime(dt) {
+  return new Date(dt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 }
 </script>
 
@@ -55,31 +56,50 @@ function formatDate(dateStr) {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 16px;
   padding: 16px 20px;
-  gap: 12px;
 }
-.dose-info { flex: 1; }
-.dose-medicine {
+.dose-info {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-bottom: 4px;
+  gap: 16px;
+}
+.dose-time {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--clr-primary);
+  background: var(--clr-primary-bg);
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  min-width: 72px;
+  text-align: center;
 }
 .dose-name {
   font-weight: 600;
   font-size: 1rem;
 }
-.dose-time {
-  font-size: .8125rem;
-  color: var(--clr-text-secondary);
+.dose-strength {
+  font-weight: 400;
+  font-size: 0.875rem;
+}
+.dose-meta {
+  font-size: 0.8125rem;
+  margin-top: 2px;
 }
 .dose-actions {
   display: flex;
+  align-items: center;
   gap: 8px;
-  flex-shrink: 0;
+  flex-wrap: wrap;
 }
-.dose-taken-at {
-  font-size: .8125rem;
-  flex-shrink: 0;
+@media (max-width: 600px) {
+  .dose-card {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .dose-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
 }
 </style>

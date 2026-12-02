@@ -1,77 +1,86 @@
 import { defineStore } from 'pinia'
-import api from '../api/axios.js'
+import { ref, computed } from 'vue'
+import api from '../api/axios'
 
-export const useAuthStore = defineStore('auth', {
-  state: () => ({
-    user: JSON.parse(localStorage.getItem('meditrack_user') || 'null'),
-    token: localStorage.getItem('meditrack_token') || null,
-    loading: false,
-    error: null
-  }),
+export const useAuthStore = defineStore('auth', () => {
+  const user = ref(JSON.parse(localStorage.getItem('meditrack_user') || 'null'))
+  const token = ref(localStorage.getItem('meditrack_token') || null)
+  const loading = ref(false)
+  const error = ref(null)
 
-  getters: {
-    isAuthenticated: (state) => !!state.token,
-    userName: (state) => state.user?.name || ''
-  },
+  const isAuthenticated = computed(() => !!token.value)
 
-  actions: {
-    async register(name, email, password) {
-      this.loading = true
-      this.error = null
-      try {
-        const { data } = await api.post('/api/auth/register', { name, email, password })
-        this.token = data.token
-        this.user = data.user || { name, email }
-        localStorage.setItem('meditrack_token', this.token)
-        localStorage.setItem('meditrack_user', JSON.stringify(this.user))
-        return true
-      } catch (err) {
-        this.error = err.response?.data?.message || err.response?.data?.error || 'Registration failed'
-        return false
-      } finally {
-        this.loading = false
-      }
-    },
+  function setSession(newToken, newUser) {
+    token.value = newToken
+    user.value = newUser
+    localStorage.setItem('meditrack_token', newToken)
+    localStorage.setItem('meditrack_user', JSON.stringify(newUser))
+  }
 
-    async login(email, password) {
-      this.loading = true
-      this.error = null
-      try {
-        const { data } = await api.post('/api/auth/login', { email, password })
-        this.token = data.token
-        this.user = data.user || { email }
-        localStorage.setItem('meditrack_token', this.token)
-        localStorage.setItem('meditrack_user', JSON.stringify(this.user))
-        return true
-      } catch (err) {
-        this.error = err.response?.data?.message || err.response?.data?.error || 'Login failed'
-        return false
-      } finally {
-        this.loading = false
-      }
-    },
+  function logout() {
+    token.value = null
+    user.value = null
+    localStorage.removeItem('meditrack_token')
+    localStorage.removeItem('meditrack_user')
+  }
 
-    async demoLogin() {
-      return this.login('demo@meditracker.com', 'demo1234')
-    },
-
-    async fetchMe() {
-      if (!this.token) return
-      try {
-        const { data } = await api.get('/api/auth/me')
-        this.user = data.user || data
-        localStorage.setItem('meditrack_user', JSON.stringify(this.user))
-      } catch {
-        this.logout()
-      }
-    },
-
-    logout() {
-      this.user = null
-      this.token = null
-      this.error = null
-      localStorage.removeItem('meditrack_token')
-      localStorage.removeItem('meditrack_user')
+  async function register(payload) {
+    loading.value = true
+    error.value = null
+    try {
+      const { data } = await api.post('/api/auth/register', payload)
+      setSession(data.token, data.user)
+      return data
+    } catch (err) {
+      error.value = err.response?.data?.message || 'Registration failed'
+      throw err
+    } finally {
+      loading.value = false
     }
   }
+
+  async function login(payload) {
+    loading.value = true
+    error.value = null
+    try {
+      const { data } = await api.post('/api/auth/login', payload)
+      setSession(data.token, data.user)
+      return data
+    } catch (err) {
+      error.value = err.response?.data?.message || 'Login failed'
+      throw err
+    } finally {
+      loading.value = false
+    }
+  }
+
+  async function demoLogin() {
+    loading.value = true
+    error.value = null
+    try {
+      const { data } = await api.post('/api/auth/demo-login')
+      setSession(data.token, data.user)
+      return data
+    } catch (err) {
+      error.value = err.response?.data?.message || 'Demo login failed'
+      throw err
+    } finally {
+      loading.value = false
+    }
+  }
+
+  async function fetchMe() {
+    if (!token.value) return null
+    try {
+      const { data } = await api.get('/api/auth/me')
+      user.value = data.user
+      localStorage.setItem('meditrack_user', JSON.stringify(data.user))
+      return data.user
+    } catch {
+      logout()
+      return null
+    }
+  }
+
+  return { user, token, loading, error, isAuthenticated, register, login, demoLogin, fetchMe, logout }
 })

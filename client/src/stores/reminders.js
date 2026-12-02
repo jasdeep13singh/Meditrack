@@ -1,67 +1,66 @@
 import { defineStore } from 'pinia'
-import api from '../api/axios.js'
+import { ref } from 'vue'
+import api from '../api/axios'
 
-export const useRemindersStore = defineStore('reminders', {
-  state: () => ({
-    reminders: [],
-    loading: false,
-    error: null,
-    notificationPermission: Notification?.permission || 'default'
-  }),
+export const useRemindersStore = defineStore('reminders', () => {
+  const reminders = ref([])
+  const loading = ref(false)
+  const error = ref(null)
+  const permissionState = ref(typeof Notification !== 'undefined' ? Notification.permission : 'unsupported')
+  const notifiedIds = ref(new Set())
 
-  getters: {
-    dueReminders: (state) => state.reminders.filter(r => r.status === 'Due' || r.status === 'Pending'),
-    upcomingReminders: (state) => state.reminders.filter(r => r.status === 'Upcoming'),
-    completedReminders: (state) => state.reminders.filter(r => r.status === 'Taken' || r.status === 'Completed')
-  },
-
-  actions: {
-    async fetchUpcomingReminders() {
-      this.loading = true
-      this.error = null
-      try {
-        const { data } = await api.get('/api/reminders')
-        this.reminders = data.reminders || data || []
-      } catch (err) {
-        this.error = err.response?.data?.message || 'Failed to fetch reminders'
-      } finally {
-        this.loading = false
-      }
-    },
-
-    async requestNotificationPermission() {
-      if (!('Notification' in window)) {
-        this.error = 'Browser does not support notifications'
-        return false
-      }
-      try {
-        const permission = await Notification.requestPermission()
-        this.notificationPermission = permission
-        return permission === 'granted'
-      } catch {
-        this.error = 'Failed to request notification permission'
-        return false
-      }
-    },
-
-    checkAndNotify() {
-      if (this.notificationPermission !== 'granted') return
-      const now = new Date()
-      this.dueReminders.forEach((reminder) => {
-        const time = reminder.scheduledTime || reminder.time
-        if (time) {
-          const reminderTime = new Date(time)
-          const diff = Math.abs(now - reminderTime)
-          if (diff < 60000) {
-            const medicineName = reminder.medicine?.medicineName || reminder.medicineName || 'Medicine'
-            new Notification('MediTracker Reminder', {
-              body: `Time to take ${medicineName}`,
-              icon: '/favicon.svg',
-              tag: reminder._id
-            })
-          }
-        }
-      })
+  async function fetchUpcomingReminders() {
+    loading.value = true
+    error.value = null
+    try {
+      const { data } = await api.get('/api/reminders/upcoming')
+      reminders.value = data.data
+    } catch (err) {
+      error.value = err.response?.data?.message || 'Failed to load reminders'
+      throw err
+    } finally {
+      loading.value = false
     }
+  }
+
+  async function requestNotificationPermission() {
+    if (typeof Notification === 'undefined') {
+      permissionState.value = 'unsupported'
+      return 'unsupported'
+    }
+    const result = await Notification.requestPermission()
+    permissionState.value = result
+    return result
+  }
+
+  function checkAndNotify() {
+    if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return
+    const now = new Date()
+    const currentHHMM = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
+
+    for (const rem of reminders.value) {
+      if (
+        rem.doseStatus === 'Pending' &&
+        rem.scheduledTime <= currentHHMM &&
+        !notifiedIds.value.has(rem._id)
+      ) {
+        notifiedIds.value.add(rem._id)
+        const name = rem.medicine?.medicineName || 'Medicine'
+        new Notification('MediTracker Reminder', {
+          body: `${name} is due at ${rem.scheduledTime}`,
+          icon: '/favicon.svg',
+        })
+      }
+    }
+  }
+
+  return {
+    reminders,
+    loading,
+    error,
+    permissionState,
+    fetchUpcomingReminders,
+    requestNotificationPermission,
+    checkAndNotify,
   }
 })

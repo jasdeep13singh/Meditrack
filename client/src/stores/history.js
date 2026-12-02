@@ -1,60 +1,44 @@
 import { defineStore } from 'pinia'
-import api from '../api/axios.js'
+import { ref } from 'vue'
+import api from '../api/axios'
 
-export const useHistoryStore = defineStore('history', {
-  state: () => ({
-    history: [],
-    loading: false,
-    error: null,
-    filters: {
-      startDate: '',
-      endDate: '',
-      status: '',
-      search: ''
-    },
-    pagination: {
-      page: 1,
-      limit: 20,
-      total: 0,
-      totalPages: 0
-    }
-  }),
+export const useHistoryStore = defineStore('history', () => {
+  const history = ref([])
+  const loading = ref(false)
+  const error = ref(null)
+  const filters = ref({
+    startDate: '',
+    endDate: '',
+    status: '',
+    search: '',
+  })
+  const pagination = ref({
+    total: 0,
+    page: 1,
+    limit: 20,
+    totalPages: 1,
+  })
 
-  actions: {
-    async fetchHistory(filters = {}) {
-      this.loading = true
-      this.error = null
-      try {
-        const params = {
-          page: this.pagination.page,
-          limit: this.pagination.limit
-        }
-        if (filters.startDate || this.filters.startDate) params.startDate = filters.startDate || this.filters.startDate
-        if (filters.endDate || this.filters.endDate) params.endDate = filters.endDate || this.filters.endDate
-        if (filters.status || this.filters.status) params.status = filters.status || this.filters.status
-        if (filters.search || this.filters.search) params.search = filters.search || this.filters.search
+  async function fetchHistory(page = 1) {
+    loading.value = true
+    error.value = null
+    try {
+      const params = { page, limit: pagination.value.limit }
+      if (filters.value.startDate) params.startDate = filters.value.startDate
+      if (filters.value.endDate) params.endDate = filters.value.endDate
+      if (filters.value.status) params.status = filters.value.status
+      if (filters.value.search) params.search = filters.value.search
 
-        const { data } = await api.get('/api/history', { params })
-        this.history = data.history || data.doses || data || []
-        if (data.pagination) {
-          this.pagination.total = data.pagination.total || 0
-          this.pagination.totalPages = data.pagination.totalPages || 0
-          this.pagination.page = data.pagination.page || 1
-        }
-      } catch (err) {
-        this.error = err.response?.data?.message || 'Failed to fetch history'
-      } finally {
-        this.loading = false
-      }
-    },
-
-    setFilters(filters) {
-      this.filters = { ...this.filters, ...filters }
-      this.pagination.page = 1
-    },
-
-    setPage(page) {
-      this.pagination.page = page
+      const { data } = await api.get('/api/history', { params })
+      history.value = data.data
+      pagination.value = data.pagination
+    } catch (err) {
+      error.value = err.response?.data?.message || 'Failed to load history'
+      throw err
+    } finally {
+      loading.value = false
     }
   }
+
+  return { history, loading, error, filters, pagination, fetchHistory }
 })

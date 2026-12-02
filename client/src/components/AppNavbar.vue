@@ -1,181 +1,175 @@
 <template>
-  <nav class="navbar">
+  <header class="navbar">
     <div class="navbar-inner">
-      <router-link to="/dashboard" class="navbar-brand">
+      <router-link to="/dashboard" class="brand">
         <span class="brand-icon">+</span>
-        <span class="brand-text">MediTracker</span>
+        <span>MediTracker</span>
       </router-link>
 
-      <button class="hamburger" :class="{ active: mobileOpen }" @click="mobileOpen = !mobileOpen" aria-label="Toggle menu">
-        <span></span><span></span><span></span>
+      <button class="menu-toggle" @click="menuOpen = !menuOpen" aria-label="Toggle navigation">
+        <span></span>
+        <span></span>
+        <span></span>
       </button>
 
-      <div class="navbar-links" :class="{ open: mobileOpen }">
-        <router-link to="/dashboard" class="nav-link" @click="mobileOpen = false">
-          <span class="nav-icon">📊</span> Dashboard
-        </router-link>
-        <router-link to="/medicines" class="nav-link" @click="mobileOpen = false">
-          <span class="nav-icon">💊</span> Medicines
-        </router-link>
-        <router-link to="/prescriptions" class="nav-link" @click="mobileOpen = false">
-          <span class="nav-icon">📋</span> Prescriptions
-        </router-link>
-        <router-link to="/schedule" class="nav-link" @click="mobileOpen = false">
-          <span class="nav-icon">🕐</span> Schedule
-        </router-link>
-        <router-link to="/reminders" class="nav-link" @click="mobileOpen = false">
-          <span class="nav-icon">🔔</span> Reminders
-        </router-link>
-        <router-link to="/history" class="nav-link" @click="mobileOpen = false">
-          <span class="nav-icon">📜</span> History
-        </router-link>
-      </div>
+      <nav :class="['nav-links', { open: menuOpen }]">
+        <router-link to="/dashboard" @click="menuOpen = false">Dashboard</router-link>
+        <router-link to="/medicines" @click="menuOpen = false">Medicines</router-link>
+        <router-link to="/prescriptions" @click="menuOpen = false">Prescriptions</router-link>
+        <router-link to="/schedule" @click="menuOpen = false">Schedule</router-link>
+        <router-link to="/reminders" @click="menuOpen = false">Reminders</router-link>
+        <router-link to="/history" @click="menuOpen = false">History</router-link>
+      </nav>
 
-      <div class="navbar-user">
-        <span class="user-name">{{ authStore.userName || 'User' }}</span>
-        <button class="btn btn-sm btn-outline-danger" @click="handleLogout">Logout</button>
+      <div class="nav-user">
+        <span class="user-name" v-if="authStore.user">{{ authStore.user.name }}</span>
+        <button class="btn btn-nav-logout btn-sm" @click="handleLogout">Logout</button>
       </div>
     </div>
-  </nav>
+  </header>
 </template>
 
 <script setup>
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { useAuthStore } from '../stores/auth.js'
+import { useAuthStore } from '../stores/auth'
+import { useToastStore } from '../stores/toast'
 
-const authStore = useAuthStore()
 const router = useRouter()
-const mobileOpen = ref(false)
+const authStore = useAuthStore()
+const toast = useToastStore()
+const menuOpen = ref(false)
 
 function handleLogout() {
   authStore.logout()
+  toast.info('Logged out successfully')
   router.push('/login')
 }
 </script>
 
 <style scoped>
 .navbar {
-  background: #fff;
-  border-bottom: 1px solid var(--clr-border);
-  box-shadow: 0 1px 3px rgba(0,0,0,.04);
+  background: linear-gradient(135deg, #0b3b68 0%, #164e8a 60%, #3b4cca 100%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.16);
   position: sticky;
   top: 0;
-  z-index: 100;
+  z-index: 500;
+  box-shadow: 0 4px 18px rgba(11, 59, 104, 0.22);
 }
 .navbar-inner {
   max-width: 1200px;
   margin: 0 auto;
-  display: flex;
-  align-items: center;
   padding: 0 24px;
-  height: 60px;
-  gap: 8px;
-}
-.navbar-brand {
+  height: 64px;
   display: flex;
   align-items: center;
-  gap: 8px;
-  text-decoration: none;
+  justify-content: space-between;
+  gap: 16px;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1.2rem;
   font-weight: 700;
-  font-size: 1.15rem;
-  color: var(--clr-primary);
-  margin-right: 16px;
-  flex-shrink: 0;
+  color: #ffffff;
+  letter-spacing: 0.4px;
+}
+.brand:hover {
+  color: #fde047;
 }
 .brand-icon {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 32px;
   height: 32px;
-  background: var(--clr-primary);
-  color: #fff;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1.5px solid rgba(253, 224, 71, 0.7);
+  color: #fde047;
   border-radius: 8px;
   font-size: 1.25rem;
   font-weight: 700;
 }
-.brand-text { letter-spacing: -.3px; }
-
-.navbar-links {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  flex: 1;
-}
-.nav-link {
+.nav-links {
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 8px 12px;
-  border-radius: var(--radius-sm);
-  font-size: .8125rem;
-  font-weight: 500;
-  color: var(--clr-text-secondary);
-  text-decoration: none;
-  transition: all var(--transition);
-  white-space: nowrap;
 }
-.nav-link:hover { background: var(--clr-primary-bg); color: var(--clr-primary); }
-.nav-link.router-link-active {
-  background: var(--clr-primary-light);
-  color: var(--clr-primary-hover);
+.nav-links a {
+  padding: 8px 12px;
+  border-radius: var(--radius-xs);
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.84);
+  transition: all var(--transition);
+}
+.nav-links a:hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+}
+.nav-links a.router-link-active {
+  background: rgba(255, 255, 255, 0.22);
+  color: #fde047;
   font-weight: 600;
 }
-.nav-icon { font-size: .9rem; }
-
-.navbar-user {
+.nav-user {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-left: auto;
-  flex-shrink: 0;
 }
 .user-name {
-  font-size: .8125rem;
-  font-weight: 600;
-  color: var(--clr-text-secondary);
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.9);
 }
-
-.hamburger {
+.btn-nav-logout {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+}
+.btn-nav-logout:hover {
+  background: #dc2626;
+  border-color: #dc2626;
+}
+.menu-toggle {
   display: none;
   flex-direction: column;
   gap: 5px;
   background: none;
   border: none;
-  padding: 4px;
-  cursor: pointer;
+  padding: 6px;
 }
-.hamburger span {
+.menu-toggle span {
   display: block;
   width: 22px;
   height: 2px;
-  background: var(--clr-text);
+  background: #ffffff;
   border-radius: 2px;
-  transition: all .2s;
 }
-.hamburger.active span:nth-child(1) { transform: rotate(45deg) translate(5px, 5px); }
-.hamburger.active span:nth-child(2) { opacity: 0; }
-.hamburger.active span:nth-child(3) { transform: rotate(-45deg) translate(5px, -5px); }
 
-@media (max-width: 768px) {
-  .hamburger { display: flex; }
-  .navbar-links {
+@media (max-width: 900px) {
+  .menu-toggle {
+    display: flex;
+  }
+  .nav-links {
     display: none;
     position: absolute;
-    top: 60px;
+    top: 64px;
     left: 0;
     right: 0;
-    background: #fff;
+    background: linear-gradient(135deg, #0b3b68 0%, #164e8a 100%);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.16);
     flex-direction: column;
-    padding: 8px 16px 16px;
-    border-bottom: 1px solid var(--clr-border);
+    align-items: stretch;
+    padding: 12px 16px;
     box-shadow: var(--shadow-md);
-    z-index: 99;
   }
-  .navbar-links.open { display: flex; }
-  .nav-link { padding: 10px 12px; width: 100%; }
-  .navbar-user { gap: 8px; }
-  .user-name { display: none; }
+  .nav-links.open {
+    display: flex;
+  }
+  .user-name {
+    display: none;
+  }
 }
 </style>

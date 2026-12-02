@@ -1,45 +1,32 @@
 import { defineStore } from 'pinia'
-import api from '../api/axios.js'
+import { ref } from 'vue'
+import api from '../api/axios'
 
-export const useDosesStore = defineStore('doses', {
-  state: () => ({
-    todayDoses: [],
-    loading: false,
-    error: null
-  }),
+export const useDosesStore = defineStore('doses', () => {
+  const todayDoses = ref([])
+  const loading = ref(false)
+  const error = ref(null)
 
-  getters: {
-    pendingDoses: (state) => state.todayDoses.filter(d => d.status === 'Pending'),
-    takenDoses: (state) => state.todayDoses.filter(d => d.status === 'Taken'),
-    skippedDoses: (state) => state.todayDoses.filter(d => d.status === 'Skipped')
-  },
-
-  actions: {
-    async fetchTodayDoses() {
-      this.loading = true
-      this.error = null
-      try {
-        const { data } = await api.get('/api/doses/today')
-        this.todayDoses = data.doses || data || []
-      } catch (err) {
-        this.error = err.response?.data?.message || 'Failed to fetch today\'s doses'
-      } finally {
-        this.loading = false
-      }
-    },
-
-    async updateDoseStatus(id, status) {
-      this.error = null
-      try {
-        const { data } = await api.put(`/api/doses/${id}`, { status })
-        const updated = data.dose || data
-        const idx = this.todayDoses.findIndex(d => d._id === id)
-        if (idx !== -1) this.todayDoses[idx] = updated
-        return updated
-      } catch (err) {
-        this.error = err.response?.data?.message || 'Failed to update dose'
-        throw err
-      }
+  async function fetchTodayDoses() {
+    loading.value = true
+    error.value = null
+    try {
+      const { data } = await api.get('/api/doses/today')
+      todayDoses.value = data.data
+    } catch (err) {
+      error.value = err.response?.data?.message || 'Failed to load today doses'
+      throw err
+    } finally {
+      loading.value = false
     }
   }
+
+  async function updateDoseStatus(id, status) {
+    const { data } = await api.patch(`/api/doses/${id}/status`, { status })
+    const idx = todayDoses.value.findIndex((d) => d._id === id)
+    if (idx !== -1) todayDoses.value[idx] = data.data
+    return data.data
+  }
+
+  return { todayDoses, loading, error, fetchTodayDoses, updateDoseStatus }
 })
